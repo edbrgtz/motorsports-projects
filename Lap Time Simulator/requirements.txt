@@ -1,0 +1,6 @@
+numpy>=1.23
+pandas>=1.5
+matplotlib>=3.6
+scipy>=1.10          # smoothing curvature derived from GPS
+fastf1>=3.3          # F1 telemetry / position data
+pytest>=7.0          # dev: test suite

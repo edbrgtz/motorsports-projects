@@ -1,0 +1,23 @@
+# Postgres / TimescaleDB datasource — primary at Stage 4.
+# Lives alongside the SQLite one so Grafana can serve either store.
+apiVersion: 1
+
+datasources:
+  - name: Telemetry Postgres
+    uid: telemetry-postgres
+    type: postgres
+    access: proxy
+    url: timescaledb:5432
+    user: telemetry
+    database: telemetry
+    secureJsonData:
+      password: telemetry
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: true
+      maxOpenConns: 10
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    isDefault: true
+    editable: true

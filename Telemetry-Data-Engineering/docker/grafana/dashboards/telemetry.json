@@ -1,0 +1,295 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "uid": "telemetry-live",
+  "title": "Telemetry — Live (Stage 2)",
+  "tags": ["motorsport", "telemetry", "stage-2"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "weekStart": "",
+  "refresh": "1s",
+  "time": {"from": "now-1m", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "session",
+        "label": "Session",
+        "type": "query",
+        "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+        "query": "SELECT session_id FROM sessions ORDER BY started_at DESC",
+        "refresh": 2,
+        "current": {"text": "live", "value": "live"},
+        "options": [],
+        "regex": "",
+        "sort": 0,
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Speed (km/h)",
+      "type": "stat",
+      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocitykmh",
+          "decimals": 0,
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [
+            {"color": "yellow", "value": null},
+            {"color": "orange", "value": 250},
+            {"color": "red", "value": 320}
+          ]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "graphMode": "area", "colorMode": "value", "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+          "queryType": "table",
+          "rawQueryText": "SELECT speed * 3.6 AS \"Speed\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+          "queryText": "SELECT speed * 3.6 AS \"Speed\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+          "timeColumns": []
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "RPM",
+      "type": "stat",
+      "gridPos": {"x": 4, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {
+        "defaults": {"unit": "none", "decimals": 0, "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [
+            {"color": "green", "value": null},
+            {"color": "yellow", "value": 9000},
+            {"color": "red", "value": 11500}
+          ]}
+        }
+      },
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "area", "colorMode": "value"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT rpm AS \"RPM\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "queryText": "SELECT rpm AS \"RPM\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Gear",
+      "type": "stat",
+      "gridPos": {"x": 8, "y": 0, "w": 2, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none", "colorMode": "value", "textMode": "value"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT gear AS \"Gear\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "queryText": "SELECT gear AS \"Gear\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Throttle",
+      "type": "gauge",
+      "gridPos": {"x": 10, "y": 0, "w": 3, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "decimals": 0,
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "green", "value": null}, {"color": "yellow", "value": 0.8}
+        ]}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "showThresholdLabels": false, "showThresholdMarkers": true},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT throttle FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "queryText": "SELECT throttle FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Brake",
+      "type": "gauge",
+      "gridPos": {"x": 13, "y": 0, "w": 3, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "decimals": 0,
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "yellow", "value": null}, {"color": "red", "value": 0.5}
+        ]}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "showThresholdLabels": false, "showThresholdMarkers": true},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT brake FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "queryText": "SELECT brake FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Battery SoC",
+      "type": "gauge",
+      "gridPos": {"x": 16, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "decimals": 0,
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "red", "value": null}, {"color": "yellow", "value": 0.2}, {"color": "green", "value": 0.5}
+        ]}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "showThresholdLabels": false, "showThresholdMarkers": true},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT battery_soc FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "queryText": "SELECT battery_soc FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Lap",
+      "type": "stat",
+      "gridPos": {"x": 20, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none", "colorMode": "value"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT lap AS \"Lap\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "queryText": "SELECT lap AS \"Lap\" FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 1;",
+         "timeColumns": []}
+      ]
+    },
+
+    {
+      "id": 10,
+      "title": "Speed trace (km/h)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "velocitykmh", "decimals": 0,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "gradientMode": "opacity", "showPoints": "never"},
+        "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {"refId": "A", "queryType": "time series",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, speed * 3.6 AS speed_kmh FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "queryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, speed * 3.6 AS speed_kmh FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "timeColumns": ["time"]}
+      ]
+    },
+    {
+      "id": 11,
+      "title": "RPM trace",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "never"},
+        "color": {"mode": "fixed", "fixedColor": "semi-dark-blue"}}},
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {"refId": "A", "queryType": "time series",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, rpm FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "queryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, rpm FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "timeColumns": ["time"]}
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Throttle / Brake overlay",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "gradientMode": "opacity", "showPoints": "never"}},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "throttle"},
+           "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+          {"matcher": {"id": "byName", "options": "brake"},
+           "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}
+        ]},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "queryType": "time series",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, throttle, brake FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "queryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, throttle, brake FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "timeColumns": ["time"]}
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Tire temperatures (°C)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "celsius", "decimals": 1,
+        "custom": {"drawStyle": "line", "lineWidth": 1.5, "fillOpacity": 0, "showPoints": "never"}},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "FL"},
+           "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "FR"},
+           "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "yellow"}}]},
+          {"matcher": {"id": "byName", "options": "RL"},
+           "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+          {"matcher": {"id": "byName", "options": "RR"},
+           "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}
+        ]},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "right"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "queryType": "time series",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, tire_temp_fl AS FL, tire_temp_fr AS FR, tire_temp_rl AS RL, tire_temp_rr AS RR FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "queryText": "SELECT CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - timestamp)) * 1000 AS INTEGER) AS time, tire_temp_fl AS FL, tire_temp_fr AS FR, tire_temp_rl AS RL, tire_temp_rr AS RR FROM samples WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 2000;",
+         "timeColumns": ["time"]}
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Lap delta vs personal best (s) — negative = ahead",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 20, "w": 24, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 25, "gradientMode": "scheme", "showPoints": "never", "spanNulls": false},
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "green", "value": null}, {"color": "red", "value": 0}
+        ]}}},
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {"refId": "A", "queryType": "time series",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "WITH best AS (\n  SELECT lap AS ref_lap, MAX(timestamp) - MIN(timestamp) AS lap_time, MIN(timestamp) AS t0\n  FROM samples WHERE session_id = '$session' AND lap > 0\n  GROUP BY lap HAVING COUNT(*) > 10\n  ORDER BY lap_time ASC LIMIT 1\n),\nref AS (\n  SELECT s.distance AS d, s.timestamp - (SELECT t0 FROM best) AS te\n  FROM samples s, best WHERE s.session_id='$session' AND s.lap = best.ref_lap\n),\ncur AS (\n  SELECT MAX(lap) AS lap, MIN(timestamp) AS t0\n  FROM samples WHERE session_id = '$session' AND lap = (SELECT MAX(lap) FROM samples WHERE session_id='$session')\n)\nSELECT\n  CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - s.timestamp)) * 1000 AS INTEGER) AS time,\n  (s.timestamp - cur.t0) - (\n    SELECT te FROM ref WHERE ref.d <= s.distance ORDER BY ref.d DESC LIMIT 1\n  ) AS delta\nFROM samples s, cur\nWHERE s.session_id='$session' AND s.lap = cur.lap\nORDER BY s.timestamp DESC LIMIT 2000;",
+         "queryText": "WITH best AS (\n  SELECT lap AS ref_lap, MAX(timestamp) - MIN(timestamp) AS lap_time, MIN(timestamp) AS t0\n  FROM samples WHERE session_id = '$session' AND lap > 0\n  GROUP BY lap HAVING COUNT(*) > 10\n  ORDER BY lap_time ASC LIMIT 1\n),\nref AS (\n  SELECT s.distance AS d, s.timestamp - (SELECT t0 FROM best) AS te\n  FROM samples s, best WHERE s.session_id='$session' AND s.lap = best.ref_lap\n),\ncur AS (\n  SELECT MAX(lap) AS lap, MIN(timestamp) AS t0\n  FROM samples WHERE session_id = '$session' AND lap = (SELECT MAX(lap) FROM samples WHERE session_id='$session')\n)\nSELECT\n  CAST((unixepoch('now') - ((SELECT MAX(timestamp) FROM samples WHERE session_id='$session') - s.timestamp)) * 1000 AS INTEGER) AS time,\n  (s.timestamp - cur.t0) - (\n    SELECT te FROM ref WHERE ref.d <= s.distance ORDER BY ref.d DESC LIMIT 1\n  ) AS delta\nFROM samples s, cur\nWHERE s.session_id='$session' AND s.lap = cur.lap\nORDER BY s.timestamp DESC LIMIT 2000;",
+         "timeColumns": ["time"]}
+      ]
+    }
+  ]
+}

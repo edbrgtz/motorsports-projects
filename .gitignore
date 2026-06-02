@@ -1,0 +1,69 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.next/
+
+# IDE
+.vscode/
+.idea/
+.cursor/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Data (telemetry, FastF1 caches, generated plots, etc. — typically
+# large, regenerable, or session-specific. Whitelist anything worth
+# keeping with a `!` rule.)
+data/
+**/data/
+fastf1_cache/
+**/fastf1_cache/
+*.db
+*.db-journal
+*.csv
+*.parquet
+*.feather
+!**/example_*.csv
+
+# Models (joblib bundles trained at runtime)
+**/models/
+
+# Logs
+logs/
+**/logs/
+*.log
+
+# Docker volumes / runtime
+.docker-data/
+docker/inbox/*.csv
+docker/inbox/processed/
+!docker/inbox/.gitkeep
+airflow/logs/
+
+# Plots that get regenerated each run; commit only if you want a fixed
+# README image set. Comment this out if you want plots committed.
+plots/
+**/plots/
+
+# Generated docs
+*.pdf

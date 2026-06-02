@@ -1,0 +1,161 @@
+# Stage 4 stack — production-shaped:
+#
+#   timescaledb   PostgreSQL + TimescaleDB    storage of raw + rolled-up data
+#   backend       FastAPI + WebSocket         live ingest + REST + dashboards
+#   grafana       dashboards                  Postgres + SQLite datasources
+#   airflow-init  one-shot                    creates the airflow_db + admin
+#   airflow-web   webserver                   http://localhost:8080
+#   airflow-sch   scheduler                   runs nightly + 15-min DAGs
+#
+# Bring it all up from the repo root with:
+#   docker compose -f docker/docker-compose.yml up --build
+#
+# Once up:
+#   http://localhost:8000/dashboard   uPlot live + Stage-3 analysis + report
+#   http://localhost:3000             Grafana (admin / admin)
+#   http://localhost:8080             Airflow (admin / admin)
+#
+# Where data goes:
+#   - Raw samples + Stage-4 tables  → Postgres (timescaledb-data volume)
+#   - Stage-2 fallback live DB      → /data/telemetry.db (telemetry-data
+#     volume) — only used when TELEMETRY_DB_URL is unset
+#   - CSVs to ingest                → drop into ./inbox (bind-mounted)
+
+x-airflow-common: &airflow-common
+  build:
+    context: ..
+    dockerfile: docker/airflow.Dockerfile
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@timescaledb:5432/airflow
+    AIRFLOW__WEBSERVER__SECRET_KEY: stage-4-dev-secret-rotate-me
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
+    TELEMETRY_DB_URL: postgresql://telemetry:telemetry@timescaledb:5432/telemetry
+    TELEMETRY_INBOX: /opt/airflow/inbox
+    PYTHONPATH: /opt/airflow/project
+  volumes:
+    - ..:/opt/airflow/project:ro
+    - ../airflow/dags:/opt/airflow/dags:ro
+    - ./inbox:/opt/airflow/inbox
+    - airflow-logs:/opt/airflow/logs
+  depends_on:
+    timescaledb:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: telemetry-timescaledb
+    environment:
+      POSTGRES_USER: telemetry
+      POSTGRES_PASSWORD: telemetry
+      POSTGRES_DB: telemetry
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telemetry -d telemetry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: telemetry-backend
+    ports:
+      - "8000:8000"
+    environment:
+      TELEMETRY_SESSION_ID: live
+      TELEMETRY_HZ: "20"
+      TELEMETRY_LOOP_LAPS: "10"
+      TELEMETRY_DURATION_S: "120"
+      TELEMETRY_DB_URL: postgresql://telemetry:telemetry@timescaledb:5432/telemetry
+      TELEMETRY_DB: /data/telemetry.db                     # fallback only
+      LOG_LEVEL: INFO
+      # ---- Stage 5A: CAN bus ----
+      # Spin up the CAN router + a virtual-bus publisher so the demo
+      # is end-to-end CAN even without hardware. To plug in a real
+      # adapter, set CAN_BUS_SPEC=socketcan://can0 and unset
+      # CAN_DEMO_PUBLISHER. SocketCAN on Linux needs `--network host`
+      # or `--cap-add NET_ADMIN` + a configured vcan/can interface.
+      CAN_BUS_SPEC: virtual://telemetry-bus
+      CAN_SESSION_ID: live-can
+      CAN_SNAPSHOT_HZ: "20"
+      CAN_DEMO_PUBLISHER: "1"
+    volumes:
+      - telemetry-data:/data
+      - ./inbox:/inbox
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: telemetry-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: frser-sqlite-datasource
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_THEME: dark
+    volumes:
+      - telemetry-data:/var/telemetry-data:ro
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-storage:/var/lib/grafana
+    depends_on:
+      - backend
+      - timescaledb
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: telemetry-airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username admin --password admin \
+          --firstname Admin --lastname User --role Admin \
+          --email admin@telemetry.local || true
+    restart: "no"
+
+  airflow-web:
+    <<: *airflow-common
+    container_name: telemetry-airflow-web
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      timescaledb:
+        condition: service_healthy
+
+  airflow-sch:
+    <<: *airflow-common
+    container_name: telemetry-airflow-sch
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      timescaledb:
+        condition: service_healthy
+
+volumes:
+  telemetry-data:
+  timescaledb-data:
+  grafana-storage:
+  airflow-logs:

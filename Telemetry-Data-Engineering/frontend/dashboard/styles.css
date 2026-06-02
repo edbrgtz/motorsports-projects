@@ -1,0 +1,294 @@
+:root {
+  --bg: #0b0d10;
+  --panel: #14181d;
+  --panel-2: #1a1f26;
+  --line: #2a3038;
+  --text: #e6e8eb;
+  --muted: #8b95a1;
+  --accent: #ffcc00;          /* race yellow */
+  --ok: #38c172;
+  --bad: #e3342f;
+  --neutral: #4dc0ff;
+  font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+/* Always reserve scrollbar gutter so the page doesn't jiggle horizontally
+   when content height crosses the viewport threshold. */
+html { overflow-y: scroll; scrollbar-gutter: stable; }
+
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  /* Pin the header on top of the page so scrolling charts can't push it. */
+  position: sticky; top: 0; z-index: 50;
+}
+header h1 { margin: 0; font-size: 16px; letter-spacing: .12em; text-transform: uppercase;
+  /* don't let the H1 shrink when status pills grow */
+  flex-shrink: 0; min-width: 110px; }
+
+/* Tabs nav: fixed-width buttons so the row doesn't reflow when one
+   button becomes "tab-active" (gains a background). */
+.tabs { flex-shrink: 0; }
+.tab { min-width: 88px; text-align: center; }
+
+.status {
+  display: flex; gap: 8px;
+  flex-shrink: 0;
+  /* Status sits at the right edge; reserve enough room so pills
+     swapping between "disconnected" (12 chars) and "live" (4 chars)
+     can't shrink the row and push the tabs sideways. */
+  min-width: 240px;
+  justify-content: flex-end;
+}
+.pill {
+  font-size: 11px; padding: 4px 10px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  letter-spacing: .08em; text-transform: uppercase;
+  /* Each pill gets a min-width so its own text changes don't resize it. */
+  min-width: 64px; text-align: center; white-space: nowrap;
+}
+.pill-off { color: var(--bad); border-color: var(--bad); }
+.pill-on  { color: var(--ok);  border-color: var(--ok);  }
+
+.kpi-row {
+  display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;
+  padding: 12px 20px; background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.kpi {
+  background: var(--panel-2); border: 1px solid var(--line);
+  padding: 10px 12px; border-radius: 6px;
+  display: flex; flex-direction: column; gap: 4px;
+  /* Pin a minimum height so cards don't shrink-grow as values change
+     between e.g. "—" (1 line) and "344 km/h" (1 line + units). */
+  min-height: 68px;
+  overflow: hidden;
+}
+.kpi .label {
+  font-size: 10px; color: var(--muted); letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.kpi .value {
+  font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.kpi .value em { font-size: 11px; font-style: normal; color: var(--muted); }
+.kpi-delta .value.ahead  { color: var(--ok); }
+.kpi-delta .value.behind { color: var(--bad); }
+
+.grid {
+  display: grid; grid-template-columns: repeat(2, 1fr);
+  gap: 12px; padding: 12px 20px;
+}
+.chart {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Reserve enough bottom padding for uPlot's legend pill row
+     (~26 px tall) so it sits fully inside the panel border. */
+  padding: 10px 12px 16px;
+  /* Make sure the legend doesn't visually overflow the panel. */
+  overflow: hidden;
+}
+.chart.wide { grid-column: 1 / -1; }
+.chart h3 {
+  margin: 0 0 6px 0; font-size: 11px; color: var(--muted);
+  letter-spacing: .14em; text-transform: uppercase; font-weight: 500;
+}
+/* `.plot` is the box uPlot owns. It contains the canvas (sized
+   explicitly in JS) AND the legend pill row that uPlot appends below
+   the canvas. We make the box tall enough for both, so nothing
+   overflows the parent `.chart` panel. */
+.plot { width: 100%; height: 280px; }
+
+footer {
+  display: flex; justify-content: space-between;
+  padding: 8px 20px; border-top: 1px solid var(--line);
+  background: var(--panel); color: var(--muted); font-size: 11px;
+}
+
+/* uPlot dark overrides */
+.u-axis text, .uplot text { fill: var(--muted) !important; }
+.u-cursor-pt { background: var(--accent) !important; }
+.u-select { background: rgba(255, 204, 0, 0.08) !important; }
+
+/* Legend: turn each series row into a coloured pill so the colour
+   of the trace is visually attached to its label + live value. uPlot
+   sets `style="background: <stroke>"` on .u-marker per-series, so we
+   inherit that swatch and place it inside a tidy rounded chip. */
+.u-legend {
+  /* Pull the legend snug under the canvas, centred, with breathing
+     room before the panel bottom edge. */
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px !important;
+  color: var(--muted) !important;
+  border: none !important;          /* kill default table border */
+}
+.u-legend tr,
+.u-legend tbody { display: contents; }
+.u-legend tr.u-series {
+  /* Each row gets `--series-color` set by JS (read from uPlot's
+     .u-marker inline `background`). Border = the colour itself;
+     background = a shaded version via color-mix. The marker dot
+     becomes redundant once the pill itself is coloured, so we hide it. */
+  --series-color: var(--line);
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  background: color-mix(in srgb, var(--series-color) 18%, transparent);
+  border: 1px solid var(--series-color);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.u-legend tr.u-series:hover {
+  background: color-mix(in srgb, var(--series-color) 30%, transparent);
+}
+.u-legend tr.u-series.u-off {
+  opacity: 0.4;
+}
+.u-legend th, .u-legend td {
+  padding: 0 !important; border: 0 !important;
+  vertical-align: middle !important;
+}
+/* The marker is uPlot's per-series colour swatch. Hide it — the pill
+   itself now carries the colour via border + shaded background.
+   (We still read its `style.background` from JS to set --series-color.) */
+.u-legend .u-marker {
+  display: none !important;
+}
+/* Some uPlot versions wrap the marker in its own <td>; collapse it. */
+.u-legend td:has(> .u-marker) { display: none !important; }
+.u-legend .u-label { color: var(--muted) !important; }
+.u-legend .u-value {
+  color: var(--text) !important;
+  font-variant-numeric: tabular-nums;
+  /* keep numeric width stable across the live tick */
+  display: inline-block; min-width: 56px; text-align: right;
+}
+
+/* ---------- Tabs ---------- */
+.tabs { display: flex; gap: 4px; }
+.tab {
+  background: transparent; border: 1px solid var(--line);
+  color: var(--muted); padding: 6px 14px; border-radius: 4px;
+  font-family: inherit; font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; cursor: pointer;
+}
+.tab:hover { color: var(--text); border-color: var(--text); }
+.tab-active { color: var(--accent); border-color: var(--accent); background: rgba(255,204,0,0.06); }
+.tab-pane { display: none; }
+.tab-pane-active { display: block; }
+
+/* ---------- Toolbar (analysis / report) ---------- */
+.toolbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px; background: var(--panel);
+  border-bottom: 1px solid var(--line); font-size: 12px;
+}
+.toolbar.inline { padding: 8px 0; background: transparent; border: none; }
+.toolbar label { color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.toolbar select, .toolbar button, .btn {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 4px;
+  padding: 4px 10px; font-family: inherit; font-size: 12px; cursor: pointer;
+  text-decoration: none;
+}
+.toolbar button:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
+.muted { color: var(--muted); font-size: 11px; }
+
+/* ---------- Tables (sectors, anomalies, compare) ---------- */
+table.data { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.data th, table.data td {
+  padding: 4px 8px; border-bottom: 1px solid var(--line);
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+table.data th { color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+table.data td:first-child, table.data th:first-child { text-align: left; }
+table.data tr.best td { color: var(--accent); }
+table.data tr.sec-best td { background: rgba(56,193,114,0.08); }
+table.data tr.bad td { color: var(--bad); }
+
+/* ---------- Anomaly feeds ---------- */
+.anomaly-feed {
+  padding: 6px 20px 14px;
+}
+.anomaly-feed h3 {
+  font-size: 11px; color: var(--muted); letter-spacing: .14em;
+  text-transform: uppercase; margin: 0 0 6px 0;
+}
+#anomaly-list { list-style: none; padding: 0; margin: 0;
+  max-height: 140px; overflow-y: auto;
+  font-size: 12px; background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 4px;
+}
+#anomaly-list li {
+  padding: 6px 10px; border-bottom: 1px solid var(--line);
+  display: flex; gap: 10px;
+}
+#anomaly-list li:last-child { border-bottom: none; }
+#anomaly-list .ch { color: var(--accent); }
+#anomaly-list .kind-out_of_bounds { border-left: 3px solid var(--bad); padding-left: 7px; }
+#anomaly-list .kind-spike         { border-left: 3px solid #ffcc00; padding-left: 7px; }
+
+/* ---------- CAN tab ---------- */
+.kpi-row-can { grid-template-columns: repeat(6, 1fr); }
+.kpi-row-strat { grid-template-columns: repeat(6, 1fr); }
+.kpi-row-health { grid-template-columns: repeat(8, 1fr); }
+
+.failsafe {
+  background: var(--bad); color: white;
+  text-align: center; padding: 6px 12px;
+  font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
+  font-size: 12px; animation: failsafe-pulse 1s ease-in-out infinite;
+}
+@keyframes failsafe-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.65; }
+}
+.can-feed {
+  list-style: none; margin: 0; padding: 0;
+  max-height: 260px; overflow-y: auto;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px;
+  font-size: 12px;
+}
+.can-feed li {
+  padding: 4px 10px; border-bottom: 1px solid var(--line);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.can-feed li:last-child { border-bottom: none; }
+.dbc-id { color: var(--accent); font-weight: 600; }
+.dbc-name { color: var(--text); font-weight: 600; margin-left: 8px; }
+.dbc-msg {
+  background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 4px; padding: 8px 10px; margin-bottom: 10px;
+}
+.dbc-head { font-size: 12px; margin-bottom: 6px; }
+.dbc-msg table.data { margin: 4px 0 0; }
+
+/* ---------- Report (markdown) ---------- */
+.report {
+  padding: 16px 24px 40px; max-width: 980px; margin: 0 auto;
+  font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55;
+}
+.report h1 { font-size: 22px; letter-spacing: 0; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.report h2 { font-size: 16px; color: var(--accent); margin-top: 28px; }
+.report table { border-collapse: collapse; width: 100%; font-size: 12px;
+  font-family: ui-monospace, Menlo, Consolas, monospace; }
+.report table th, .report table td {
+  padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right;
+}
+.report table th { color: var(--muted); font-weight: 500; }
+.report table td:first-child, .report table th:first-child { text-align: left; }
+.report code { background: var(--panel-2); padding: 1px 6px; border-radius: 3px;
+  font-size: 12px; color: var(--accent); }
+.report em { color: var(--muted); font-style: normal; }

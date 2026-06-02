@@ -1,0 +1,232 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "uid": "telemetry-pipeline",
+  "title": "Telemetry — Pipeline (Stage 4)",
+  "tags": ["motorsport", "telemetry", "stage-4", "pipeline"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "weekStart": "",
+  "refresh": "30s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "session",
+        "label": "Session",
+        "type": "query",
+        "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+        "query": "SELECT session_id FROM sessions ORDER BY started_at DESC NULLS LAST;",
+        "refresh": 2,
+        "current": {"text": "live", "value": "live"},
+        "options": [], "regex": "", "sort": 0,
+        "includeAll": false, "multi": false, "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 200,
+      "title": "Lap times (from lap_metrics)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 9},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0,
+                   "showPoints": "always", "pointSize": 6},
+        "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT lap AS \"Lap\", lap_time FROM lap_metrics WHERE session_id = '$session' AND is_complete ORDER BY lap;"}
+      ]
+    },
+    {
+      "id": 201,
+      "title": "Sector times per lap",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 9},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0,
+                   "showPoints": "always", "pointSize": 6}}},
+      "options": {"legend": {"showLegend": true, "placement": "right"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT lap AS \"Lap\", sector_1 AS \"S1\", sector_2 AS \"S2\", sector_3 AS \"S3\" FROM lap_metrics WHERE session_id = '$session' AND is_complete ORDER BY lap;"}
+      ]
+    },
+    {
+      "id": 210,
+      "title": "Best lap",
+      "type": "stat",
+      "gridPos": {"x": 0, "y": 9, "w": 4, "h": 4},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"reduceOptions": {"calcs": ["min"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT MIN(lap_time) AS best FROM lap_metrics WHERE session_id = '$session' AND is_complete;"}
+      ]
+    },
+    {
+      "id": 211,
+      "title": "Lap-time σ",
+      "type": "stat",
+      "gridPos": {"x": 4, "y": 9, "w": 4, "h": 4},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "green", "value": null},
+          {"color": "yellow", "value": 0.5},
+          {"color": "red", "value": 1.5}
+        ]}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT stddev_pop(lap_time) AS sigma FROM lap_metrics WHERE session_id = '$session' AND is_complete;"}
+      ]
+    },
+    {
+      "id": 212,
+      "title": "Laps",
+      "type": "stat",
+      "gridPos": {"x": 8, "y": 9, "w": 4, "h": 4},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0,
+        "color": {"mode": "fixed", "fixedColor": "green"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT COUNT(*) AS laps FROM lap_metrics WHERE session_id = '$session';"}
+      ]
+    },
+    {
+      "id": 213,
+      "title": "Hard brakes",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 9, "w": 4, "h": 4},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0,
+        "color": {"mode": "fixed", "fixedColor": "red"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT COUNT(*) AS n FROM session_events WHERE session_id = '$session' AND kind = 'hard_brake';"}
+      ]
+    },
+    {
+      "id": 214,
+      "title": "Pit stops",
+      "type": "stat",
+      "gridPos": {"x": 16, "y": 9, "w": 4, "h": 4},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0,
+        "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT COUNT(*) AS n FROM session_events WHERE session_id = '$session' AND kind = 'pit_entry';"}
+      ]
+    },
+    {
+      "id": 215,
+      "title": "Off-tracks",
+      "type": "stat",
+      "gridPos": {"x": 20, "y": 9, "w": 4, "h": 4},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0,
+        "color": {"mode": "fixed", "fixedColor": "orange"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT COUNT(*) AS n FROM session_events WHERE session_id = '$session' AND kind = 'off_track';"}
+      ]
+    },
+    {
+      "id": 220,
+      "title": "Full-throttle % per lap",
+      "type": "bargauge",
+      "gridPos": {"x": 0, "y": 13, "w": 12, "h": 8},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "min": 0, "max": 100,
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "yellow", "value": null}, {"color": "green", "value": 60}]}}},
+      "options": {"orientation": "horizontal", "displayMode": "gradient"},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT 'L' || lap AS \"Lap\", full_throttle_pct FROM lap_metrics WHERE session_id='$session' AND is_complete ORDER BY lap;"}
+      ]
+    },
+    {
+      "id": 221,
+      "title": "Peak tire temp per lap (°C)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 13, "w": 12, "h": 8},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "fieldConfig": {"defaults": {"unit": "celsius", "decimals": 1,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 6, "showPoints": "always", "pointSize": 6},
+        "color": {"mode": "fixed", "fixedColor": "red"}}},
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT lap AS \"Lap\", max_tire_temp FROM lap_metrics WHERE session_id='$session' AND is_complete AND max_tire_temp IS NOT NULL ORDER BY lap;"}
+      ]
+    },
+    {
+      "id": 230,
+      "title": "Session events",
+      "type": "table",
+      "gridPos": {"x": 0, "y": 21, "w": 16, "h": 9},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "options": {"showHeader": true},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT timestamp AS \"t (s)\", lap, kind, payload::text AS payload FROM session_events WHERE session_id = '$session' ORDER BY timestamp DESC LIMIT 200;"}
+      ]
+    },
+    {
+      "id": 240,
+      "title": "Recent ingest runs",
+      "type": "table",
+      "gridPos": {"x": 16, "y": 21, "w": 8, "h": 9},
+      "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+      "options": {"showHeader": true},
+      "targets": [
+        {"refId": "A", "format": "table",
+         "datasource": {"type": "postgres", "uid": "telemetry-postgres"},
+         "rawQuery": true,
+         "rawSql": "SELECT id, session_id, source, status, n_samples_in, n_samples_out, n_lap_metrics, n_events FROM ingest_runs ORDER BY id DESC LIMIT 50;"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.next/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Data — telemetry CSVs / parquet can be large
+data/
+*.csv
+*.parquet
+*.feather
+!**/example_*.csv
+
+# Logs
+logs/
+*.log
+
+# Docker
+.docker-data/
+
+# Stage 4: drop-zone for CSV ingestion + Airflow logs
+docker/inbox/*.csv
+docker/inbox/processed/
+!docker/inbox/.gitkeep
+airflow/logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

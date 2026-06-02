@@ -1,0 +1,14 @@
+# Grafana datasource provisioning — SQLite (frser-sqlite-datasource plugin).
+# The same SQLite file the backend writes to is mounted read-only at
+# /var/telemetry-data/telemetry.db inside the Grafana container.
+apiVersion: 1
+
+datasources:
+  - name: Telemetry SQLite
+    uid: telemetry-sqlite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: false                 # Postgres is the Stage-4 default
+    editable: true
+    jsonData:
+      path: /var/telemetry-data/telemetry.db

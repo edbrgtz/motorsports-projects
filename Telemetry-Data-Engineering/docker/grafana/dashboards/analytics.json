@@ -1,0 +1,210 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "uid": "telemetry-analytics",
+  "title": "Telemetry — Analytics (Stage 3)",
+  "tags": ["motorsport", "telemetry", "stage-3", "analytics"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "weekStart": "",
+  "refresh": "10s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "session",
+        "label": "Session",
+        "type": "query",
+        "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+        "query": "SELECT session_id FROM sessions ORDER BY started_at DESC",
+        "refresh": 2,
+        "current": {"text": "live", "value": "live"},
+        "options": [], "regex": "", "sort": 0,
+        "includeAll": false, "multi": false, "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 100,
+      "title": "Lap times",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 9},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s", "decimals": 3,
+          "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0,
+                     "showPoints": "always", "pointSize": 6, "spanNulls": true},
+          "color": {"mode": "fixed", "fixedColor": "yellow"}
+        }
+      },
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "table",
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+          "rawQueryText": "SELECT lap AS \"Lap\", MAX(timestamp) - MIN(timestamp) AS \"Lap time\" FROM samples WHERE session_id = '$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+          "queryText": "SELECT lap AS \"Lap\", MAX(timestamp) - MIN(timestamp) AS \"Lap time\" FROM samples WHERE session_id = '$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+          "timeColumns": []
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "title": "Lap-time σ (consistency)",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "color": {"mode": "thresholds"},
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "green", "value": null},
+          {"color": "yellow", "value": 0.5},
+          {"color": "red", "value": 1.5}
+        ]}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none", "colorMode": "value", "textMode": "value"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "WITH laps AS (SELECT MAX(timestamp) - MIN(timestamp) AS lt FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10), mu AS (SELECT AVG(lt) AS m FROM laps) SELECT SQRT(AVG((lt - (SELECT m FROM mu)) * (lt - (SELECT m FROM mu)))) AS sigma FROM laps;",
+         "queryText": "WITH laps AS (SELECT MAX(timestamp) - MIN(timestamp) AS lt FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10), mu AS (SELECT AVG(lt) AS m FROM laps) SELECT SQRT(AVG((lt - (SELECT m FROM mu)) * (lt - (SELECT m FROM mu)))) AS sigma FROM laps;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 102,
+      "title": "Best lap",
+      "type": "stat",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "color": {"mode": "fixed", "fixedColor": "yellow"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none", "colorMode": "value", "textMode": "value"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "WITH laps AS (SELECT MAX(timestamp) - MIN(timestamp) AS lt FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10) SELECT MIN(lt) AS best FROM laps;",
+         "queryText": "WITH laps AS (SELECT MAX(timestamp) - MIN(timestamp) AS lt FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10) SELECT MIN(lt) AS best FROM laps;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 103,
+      "title": "Mean lap time",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 4, "w": 6, "h": 5},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3,
+        "color": {"mode": "fixed", "fixedColor": "blue"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "WITH laps AS (SELECT MAX(timestamp) - MIN(timestamp) AS lt FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10) SELECT AVG(lt) AS mu FROM laps;",
+         "queryText": "WITH laps AS (SELECT MAX(timestamp) - MIN(timestamp) AS lt FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10) SELECT AVG(lt) AS mu FROM laps;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 104,
+      "title": "Number of laps",
+      "type": "stat",
+      "gridPos": {"x": 18, "y": 4, "w": 6, "h": 5},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "none", "decimals": 0,
+        "color": {"mode": "fixed", "fixedColor": "green"}}},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "graphMode": "none"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT COUNT(DISTINCT lap) AS laps FROM samples WHERE session_id='$session' AND lap > 0;",
+         "queryText": "SELECT COUNT(DISTINCT lap) AS laps FROM samples WHERE session_id='$session' AND lap > 0;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 110,
+      "title": "Peak tire temp per lap (°C)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 9, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {
+        "defaults": {"unit": "celsius", "decimals": 1,
+          "custom": {"drawStyle": "line", "lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 0}},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "FL"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+          {"matcher": {"id": "byName", "options": "FR"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "yellow"}}]},
+          {"matcher": {"id": "byName", "options": "RL"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]},
+          {"matcher": {"id": "byName", "options": "RR"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}
+        ]
+      },
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "right"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT lap AS \"Lap\", MAX(tire_temp_fl) AS FL, MAX(tire_temp_fr) AS FR, MAX(tire_temp_rl) AS RL, MAX(tire_temp_rr) AS RR FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "queryText": "SELECT lap AS \"Lap\", MAX(tire_temp_fl) AS FL, MAX(tire_temp_fr) AS FR, MAX(tire_temp_rl) AS RL, MAX(tire_temp_rr) AS RR FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 111,
+      "title": "Max speed per lap (km/h)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 9, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "velocitykmh", "decimals": 1,
+        "custom": {"drawStyle": "line", "lineWidth": 2, "showPoints": "always", "pointSize": 6, "fillOpacity": 8},
+        "color": {"mode": "fixed", "fixedColor": "orange"}}},
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT lap AS \"Lap\", MAX(speed) * 3.6 AS \"Max km/h\" FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "queryText": "SELECT lap AS \"Lap\", MAX(speed) * 3.6 AS \"Max km/h\" FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 120,
+      "title": "Full-throttle % per lap",
+      "type": "bargauge",
+      "gridPos": {"x": 0, "y": 17, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "min": 0, "max": 100,
+        "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [
+          {"color": "yellow", "value": null}, {"color": "green", "value": 60}, {"color": "red", "value": 90}]}}},
+      "options": {"orientation": "horizontal", "displayMode": "gradient"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT 'L' || lap AS \"Lap\", 100.0 * SUM(CASE WHEN throttle >= 0.99 THEN 1 ELSE 0 END) / COUNT(*) AS \"Full throttle %\" FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "queryText": "SELECT 'L' || lap AS \"Lap\", 100.0 * SUM(CASE WHEN throttle >= 0.99 THEN 1 ELSE 0 END) / COUNT(*) AS \"Full throttle %\" FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "timeColumns": []}
+      ]
+    },
+    {
+      "id": 121,
+      "title": "Average speed per lap (km/h)",
+      "type": "bargauge",
+      "gridPos": {"x": 12, "y": 17, "w": 12, "h": 8},
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+      "fieldConfig": {"defaults": {"unit": "velocitykmh", "decimals": 1, "min": 0,
+        "color": {"mode": "continuous-GrYlRd"}}},
+      "options": {"orientation": "horizontal", "displayMode": "gradient"},
+      "targets": [
+        {"refId": "A", "queryType": "table",
+         "datasource": {"type": "frser-sqlite-datasource", "uid": "telemetry-sqlite"},
+         "rawQueryText": "SELECT 'L' || lap AS \"Lap\", AVG(speed) * 3.6 AS \"Avg km/h\" FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "queryText": "SELECT 'L' || lap AS \"Lap\", AVG(speed) * 3.6 AS \"Avg km/h\" FROM samples WHERE session_id='$session' AND lap > 0 GROUP BY lap HAVING COUNT(*) > 10 ORDER BY lap;",
+         "timeColumns": []}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Telemetry — Live</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.min.css" />
+<link rel="stylesheet" href="styles.css?v=20260527f" />
+</head>
+<body>
+<header>
+  <h1>Telemetry</h1>
+  <nav class="tabs">
+    <button class="tab tab-active" data-tab="live">Live</button>
+    <button class="tab" data-tab="analysis">Analysis</button>
+    <button class="tab" data-tab="report">Report</button>
+    <button class="tab" data-tab="can">CAN</button>
+    <button class="tab" data-tab="strategy">Strategy</button>
+    <button class="tab" data-tab="health">Health</button>
+  </nav>
+  <div id="failsafe-banner" class="failsafe" hidden>FAIL-SAFE ACTIVE</div>
+  <div class="status">
+    <span id="conn" class="pill pill-off">disconnected</span>
+    <span id="session" class="pill"></span>
+    <span id="hz" class="pill"></span>
+  </div>
+</header>
+
+<!-- ========== LIVE TAB ========== -->
+<section class="tab-pane tab-pane-active" data-tab="live">
+  <section class="kpi-row">
+    <div class="kpi"><span class="label">Speed</span>
+      <span class="value" id="kpi-speed">— <em>km/h</em></span></div>
+    <div class="kpi"><span class="label">RPM</span>
+      <span class="value" id="kpi-rpm">—</span></div>
+    <div class="kpi"><span class="label">Gear</span>
+      <span class="value" id="kpi-gear">—</span></div>
+    <div class="kpi"><span class="label">Throttle</span>
+      <span class="value" id="kpi-thr">—</span></div>
+    <div class="kpi"><span class="label">Brake</span>
+      <span class="value" id="kpi-brk">—</span></div>
+    <div class="kpi"><span class="label">Battery</span>
+      <span class="value" id="kpi-bat">—</span></div>
+    <div class="kpi kpi-delta"><span class="label">Δ vs ref</span>
+      <span class="value" id="kpi-delta">—</span></div>
+    <div class="kpi"><span class="label">Lap</span>
+      <span class="value" id="kpi-lap">—</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="chart" id="chart-speed"><h3>Speed (km/h)</h3><div class="plot"></div></div>
+    <div class="chart" id="chart-rpm"><h3>RPM</h3><div class="plot"></div></div>
+    <div class="chart" id="chart-pedals">
+      <h3>Throttle / Brake</h3><div class="plot"></div>
+    </div>
+    <div class="chart" id="chart-tires">
+      <h3>Tire temperatures (°C)</h3><div class="plot"></div>
+    </div>
+    <div class="chart wide" id="chart-delta">
+      <h3>Lap delta (s) — negative = faster than reference</h3>
+      <div class="plot"></div>
+    </div>
+  </section>
+
+  <section class="anomaly-feed" id="anomaly-feed">
+    <h3>Live anomalies</h3>
+    <ul id="anomaly-list"><li class="muted">No anomalies yet — listening…</li></ul>
+  </section>
+</section>
+
+<!-- ========== ANALYSIS TAB ========== -->
+<section class="tab-pane" data-tab="analysis">
+  <div class="toolbar">
+    <label>Session:
+      <select id="sess-select"></select>
+    </label>
+    <button id="reload-analysis">Refresh</button>
+    <span id="analysis-status" class="muted"></span>
+  </div>
+
+  <section class="kpi-row kpi-row-analysis">
+    <div class="kpi"><span class="label">Best lap</span>
+      <span class="value" id="an-best">—</span></div>
+    <div class="kpi"><span class="label">Optimal (best sectors)</span>
+      <span class="value" id="an-opt">—</span></div>
+    <div class="kpi"><span class="label">Gap best → optimal</span>
+      <span class="value" id="an-gap">—</span></div>
+    <div class="kpi"><span class="label">Consistency</span>
+      <span class="value" id="an-score">—</span></div>
+    <div class="kpi"><span class="label">Lap-time σ</span>
+      <span class="value" id="an-sigma">—</span></div>
+    <div class="kpi"><span class="label">Tire verdict</span>
+      <span class="value" id="an-tire">—</span></div>
+    <div class="kpi"><span class="label">Anomalies</span>
+      <span class="value" id="an-anom">—</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="chart wide" id="chart-laptimes">
+      <h3>Lap times + drop-off fit</h3><div class="plot"></div>
+    </div>
+    <div class="chart" id="chart-sectors">
+      <h3>Sector times per lap (s)</h3>
+      <table class="data" id="sectors-table"></table>
+    </div>
+    <div class="chart" id="chart-tire-deg">
+      <h3>Peak tire temp per lap (°C)</h3><div class="plot"></div>
+    </div>
+    <div class="chart wide" id="chart-compare">
+      <h3>Lap comparison</h3>
+      <div class="toolbar inline">
+        <label>A <select id="cmp-a"></select></label>
+        <label>B <select id="cmp-b"></select></label>
+        <button id="cmp-go">Compare</button>
+      </div>
+      <div id="cmp-result" class="muted">Pick two laps to compare.</div>
+    </div>
+    <div class="chart wide" id="chart-anom-table">
+      <h3>Anomalies (batch)</h3>
+      <table class="data" id="anomaly-table"></table>
+    </div>
+  </section>
+</section>
+
+<!-- ========== REPORT TAB ========== -->
+<section class="tab-pane" data-tab="report">
+  <div class="toolbar">
+    <button id="reload-report">Regenerate</button>
+    <a id="report-download" class="btn" href="#" download="session-report.md">Download .md</a>
+    <span id="report-status" class="muted"></span>
+  </div>
+  <article id="report-render" class="report"></article>
+</section>
+
+<!-- ========== CAN TAB ========== -->
+<section class="tab-pane" data-tab="can">
+  <div class="toolbar">
+    <span id="can-state" class="pill pill-off">CAN: idle</span>
+    <span id="can-spec" class="muted"></span>
+    <button id="can-refresh">Refresh DBC</button>
+  </div>
+
+  <section class="kpi-row kpi-row-can">
+    <div class="kpi"><span class="label">Frames in</span>
+      <span class="value" id="can-frames">—</span></div>
+    <div class="kpi"><span class="label">Decoded</span>
+      <span class="value" id="can-decoded">—</span></div>
+    <div class="kpi"><span class="label">Unknown ID</span>
+      <span class="value" id="can-unknown">—</span></div>
+    <div class="kpi"><span class="label">Samples emitted</span>
+      <span class="value" id="can-samples">—</span></div>
+    <div class="kpi"><span class="label">Frames/sec</span>
+      <span class="value" id="can-fps">—</span></div>
+    <div class="kpi"><span class="label">Snapshot Hz</span>
+      <span class="value" id="can-snap">—</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="chart" id="chart-can-rates">
+      <h3>Per-ID frame counts</h3>
+      <table class="data" id="can-rate-table"></table>
+    </div>
+    <div class="chart" id="chart-can-signals">
+      <h3>Latest signal values</h3>
+      <table class="data" id="can-signal-table"></table>
+    </div>
+    <div class="chart wide" id="chart-can-feed">
+      <h3>Live decoded frames</h3>
+      <ul id="can-feed" class="can-feed">
+        <li class="muted">Waiting for frames…</li>
+      </ul>
+    </div>
+    <div class="chart wide" id="chart-can-dbc">
+      <h3>DBC schema</h3>
+      <div id="can-dbc-render"></div>
+    </div>
+  </section>
+</section>
+
+<!-- ========== STRATEGY TAB ========== -->
+<section class="tab-pane" data-tab="strategy">
+  <div class="toolbar">
+    <label>Session:
+      <select id="strat-sess"></select>
+    </label>
+    <label>Horizon
+      <input id="strat-horizon" type="number" min="1" max="200" value="10" style="width:60px">
+    </label>
+    <label>Pit loss (s)
+      <input id="strat-pitloss" type="number" min="0" max="120" value="22" style="width:60px">
+    </label>
+    <button id="strat-go">Run</button>
+    <button id="strat-train">Train + save</button>
+    <span id="strat-status" class="muted"></span>
+  </div>
+
+  <section class="kpi-row kpi-row-strat">
+    <div class="kpi"><span class="label">Next lap (s)</span>
+      <span class="value" id="pred-lap">—</span></div>
+    <div class="kpi"><span class="label">Tire life (laps)</span>
+      <span class="value" id="pred-tire">—</span></div>
+    <div class="kpi"><span class="label">Battery laps</span>
+      <span class="value" id="pred-batt">—</span></div>
+    <div class="kpi kpi-delta"><span class="label">Overheat risk</span>
+      <span class="value" id="pred-heat">—</span></div>
+    <div class="kpi"><span class="label">Best pit-lap</span>
+      <span class="value" id="strat-bestpit">—</span></div>
+    <div class="kpi"><span class="label">Best energy mode</span>
+      <span class="value" id="strat-bestenergy">—</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="chart" id="chart-pit-options">
+      <h3>Pit strategy — ranked candidates</h3>
+      <table class="data" id="pit-table"></table>
+    </div>
+    <div class="chart" id="chart-energy-options">
+      <h3>Energy strategy — modes</h3>
+      <table class="data" id="energy-table"></table>
+    </div>
+    <div class="chart wide" id="chart-pit-laps">
+      <h3>Best pit plan — per-lap projection</h3>
+      <table class="data" id="pit-laps-table"></table>
+    </div>
+    <div class="chart wide" id="chart-pred-meta">
+      <h3>Model trace</h3>
+      <pre id="pred-meta" class="muted" style="white-space:pre-wrap;font-size:11px;margin:0"></pre>
+    </div>
+  </section>
+</section>
+
+<footer>
+  <span>Stage 5C — Autonomous telemetry monitoring</span>
+  <span id="meta"></span>
+</footer>
+
+<!-- ========== HEALTH TAB ========== -->
+<section class="tab-pane" data-tab="health">
+  <div class="toolbar">
+    <span id="health-state" class="pill pill-off">supervisor: idle</span>
+    <span id="health-uptime" class="muted"></span>
+    <button id="health-reset">Reset watchdog</button>
+    <button id="health-inject-camlat">Inject 150 ms camera latency</button>
+    <button id="health-inject-fail">Inject sensor failure</button>
+    <button id="health-inject-clear">Clear injections</button>
+  </div>
+
+  <section class="kpi-row kpi-row-health">
+    <div class="kpi"><span class="label">Camera latency</span>
+      <span class="value" id="h-cam">—</span></div>
+    <div class="kpi"><span class="label">Dropped packets</span>
+      <span class="value" id="h-drop">—</span></div>
+    <div class="kpi"><span class="label">Sensor failures</span>
+      <span class="value" id="h-sens">—</span></div>
+    <div class="kpi"><span class="label">CPU</span>
+      <span class="value" id="h-cpu">—</span></div>
+    <div class="kpi"><span class="label">GPU temp</span>
+      <span class="value" id="h-gpu">—</span></div>
+    <div class="kpi"><span class="label">Stream Hz</span>
+      <span class="value" id="h-hz">—</span></div>
+    <div class="kpi"><span class="label">WS clients</span>
+      <span class="value" id="h-ws">—</span></div>
+    <div class="kpi"><span class="label">Fail-safe</span>
+      <span class="value" id="h-failsafe">—</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="chart" id="chart-active-alerts">
+      <h3>Active alerts</h3>
+      <table class="data" id="active-alerts-table"></table>
+    </div>
+    <div class="chart" id="chart-rules">
+      <h3>Health rules</h3>
+      <table class="data" id="rules-table"></table>
+    </div>
+    <div class="chart wide" id="chart-alert-feed">
+      <h3>Alert feed</h3>
+      <ul id="alert-feed" class="can-feed">
+        <li class="muted">Connected. No alerts yet.</li>
+      </ul>
+    </div>
+    <div class="chart wide" id="chart-watchdog">
+      <h3>Watchdog</h3>
+      <pre id="watchdog-render" class="muted" style="white-space:pre-wrap;font-size:11px;margin:0"></pre>
+    </div>
+  </section>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@13.0.0/marked.min.js"></script>
+<script src="app.js?v=20260527f"></script>
+<script src="analysis.js?v=20260527f"></script>
+<script src="can.js?v=20260527f"></script>
+<script src="strategy.js?v=20260527f"></script>
+<script src="health.js?v=20260527f"></script>
+</body>
+</html>
